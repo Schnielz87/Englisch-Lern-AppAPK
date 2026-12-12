@@ -60,6 +60,24 @@ object AnswerChecker {
         return (hits.toDouble() / t.size - extraPenalty * 0.5).coerceIn(0.0, 1.0)
     }
 
+    /**
+     * Markiert jedes Wort des Zielsatzes: true = in der erkannten Sprache gefunden.
+     * Die Woerter behalten ihre Originalschreibweise (fuer die Anzeige).
+     */
+    fun wordMarks(recognized: String, target: String): List<Pair<String, Boolean>> {
+        val remaining = normalize(recognized).split(' ').filter { it.isNotEmpty() }.toMutableList()
+        return tokens(target).map { word ->
+            val norm = normalize(word)
+            // Kurzformen wie "I'm" werden zu mehreren Woertern normalisiert – alle muessen vorkommen.
+            val parts = norm.split(' ').filter { it.isNotEmpty() }
+            val found = parts.isNotEmpty() && parts.all { p ->
+                val idx = remaining.indexOfFirst { it == p || (p.length > 4 && levenshtein(it, p) <= 1) }
+                if (idx >= 0) { remaining.removeAt(idx); true } else false
+            }
+            word to found
+        }
+    }
+
     fun levenshtein(a: String, b: String): Int {
         if (a == b) return 0
         if (a.isEmpty()) return b.length

@@ -157,6 +157,13 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit, onHelp: () -> Unit, onPlacem
                 }
                 Switch(checked = s.freeMode, onCheckedChange = { scope.launch { c.settings.setFreeMode(it) } })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Hörübungen lieber sprechen", style = MaterialTheme.typography.bodyLarge)
+                    Text("Beim Diktat den Satz nachsprechen statt tippen (umschaltbar in jeder Übung)", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = s.preferSpeaking, onCheckedChange = { scope.launch { c.settings.setPreferSpeaking(it) } })
+            }
             OutlinedButton(onClick = onPlacement, modifier = Modifier.fillMaxWidth()) { Text("Einstufungstest wiederholen") }
         }
 

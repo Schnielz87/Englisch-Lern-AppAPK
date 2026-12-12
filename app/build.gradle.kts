@@ -6,8 +6,8 @@ plugins {
 }
 
 // Versionsnummer zentral pflegen: bei jedem Release erhoehen.
-val appVersionCode = 7
-val appVersionName = "1.0.6"
+val appVersionCode = 8
+val appVersionName = "1.0.7"
 
 android {
     namespace = "de.englischlernen.app"
@@ -64,6 +64,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all { test ->
+                // Jede Testklasse in eigenem Prozess: App-Einstellungen (DataStore) bleiben sonst zwischen UI-Tests erhalten.
+                test.forkEvery = 1
                 test.systemProperty("robolectric.graphicsMode", "NATIVE")
                 test.systemProperty("roborazzi.test.record", "true")
                 test.systemProperty("roborazzi.record.filePathStrategy", "relativePathFromCurrentDirectory")

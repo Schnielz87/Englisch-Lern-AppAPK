@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -130,7 +131,7 @@ fun SessionScreen(
                         is Exercise.Info -> InfoView(ex, vm::continueUnscored)
                         is Exercise.Flashcard -> FlashcardView(ex, vm::continueUnscored)
                         is Exercise.Choice -> ChoiceView(ex, answered, vm::answerChoice)
-                        is Exercise.TypeIn -> TypeInView(ex, answered, vm::answerText)
+                        is Exercise.TypeIn -> TypeInView(ex, answered, vm::answerText, vm::answerSpokenDictation)
                         is Exercise.Arrange -> ArrangeView(ex, answered, vm::answerArrange)
                         is Exercise.Speak -> SpeakView(ex, answered, vm)
                         is Exercise.DialoguePractice -> DialogueView(ex, answered, vm)
@@ -153,6 +154,27 @@ private fun FeedbackPanel(f: Feedback, onNext: () -> Unit, onExplain: () -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (f.correct) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline, null, tint = color)
                 Text("  ${f.title}", style = MaterialTheme.typography.titleLarge, color = color)
+            }
+            f.wordMarks?.let { marks ->
+                VSpace(6.dp)
+                Text("Dein Satz Wort für Wort:", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        marks.forEachIndexed { i, (word, ok) ->
+                            if (i > 0) append(" ")
+                            withStyle(androidx.compose.ui.text.SpanStyle(
+                                color = if (ok) Brand.Success else Brand.Error,
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = if (ok) null else androidx.compose.ui.text.style.TextDecoration.Underline,
+                            )) { append(word) }
+                        }
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (marks.any { !it.second }) Text(
+                    "Rot = nicht verstanden. Tipp: langsamer und deutlicher sprechen.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             f.expected?.let {
                 VSpace(6.dp)

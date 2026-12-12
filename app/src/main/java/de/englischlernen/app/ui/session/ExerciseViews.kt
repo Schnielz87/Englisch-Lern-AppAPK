@@ -246,14 +246,56 @@ fun ChoiceView(ex: Exercise.Choice, answered: Boolean, onAnswer: (Int) -> Unit) 
 }
 
 @Composable
-fun TypeInView(ex: Exercise.TypeIn, answered: Boolean, onAnswer: (String) -> Unit) {
+fun TypeInView(
+    ex: Exercise.TypeIn,
+    answered: Boolean,
+    onAnswer: (String) -> Unit,
+    onSpoken: (List<String>) -> Unit = {},
+) {
+    val c = LocalAppContainer.current
     var text by rememberSaveable(ex.key, ex.prompt) { mutableStateOf("") }
     var showHint by remember(ex) { mutableStateOf(false) }
+    // Diktat: wahlweise nachsprechen oder tippen (Standard aus den Einstellungen).
+    val speechAvailable = c.speech.isAvailable || c.speech.isOnDevice
+    val prefersSpeaking by c.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    var speakMode by rememberSaveable(ex.key, ex.prompt) { mutableStateOf<Boolean?>(null) }
+    val speaking = ex.listening && speechAvailable && (speakMode ?: (prefersSpeaking?.preferSpeaking ?: true))
     Column {
-        Instruction(ex.instruction)
+        if (ex.listening) {
+            Instruction(
+                if (speaking) "Hör zu und sprich nach\nTippe auf den Lautsprecher, hör dir den englischen Satz an und sprich ihn dann genau so nach (Mikrofon). Die App prüft, ob sie jedes Wort verstanden hat."
+                else ex.instruction
+            )
+            if (speechAvailable && !answered) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(
+                        selected = speaking, onClick = { speakMode = true },
+                        label = { Text("🎤 Nachsprechen") },
+                    )
+                    androidx.compose.material3.FilterChip(
+                        selected = !speaking, onClick = { speakMode = false },
+                        label = { Text("⌨️ Tippen") },
+                    )
+                }
+                VSpace(8.dp)
+            }
+        } else Instruction(ex.instruction)
         if (ex.listening) ListenPrompt(ex.speak ?: ex.prompt, revealed = answered)
         else Text(ex.prompt.replace("___", "_____"), style = MaterialTheme.typography.headlineSmall)
         VSpace(20.dp)
+        if (speaking) {
+            if (!answered) {
+                MicControl(ex.key, enabled = true, onResult = onSpoken, unavailableText = "tippe den Satz stattdessen") {
+                    TextButton(onClick = { speakMode = false }) { Text("Lieber tippen") }
+                }
+                if (ex.hint.isNotBlank()) {
+                    VSpace(8.dp)
+                    if (showHint) Text("💡 ${ex.hint}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+                    else AssistChip(onClick = { showHint = true }, label = { Text("Tipp anzeigen") }, leadingIcon = { Icon(Icons.Filled.Lightbulb, null) })
+                }
+            }
+            return@Column
+        }
         OutlinedTextField(
             value = text, onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth(), enabled = !answered,

@@ -35,6 +35,18 @@ class DomainTest {
     }
 
     @Test
+    fun wordMarksForSpokenDictation() {
+        val all = AnswerChecker.wordMarks("i'm fine thanks", "I'm fine, thanks.")
+        assertEquals(listOf("I'm", "fine,", "thanks."), all.map { it.first })
+        assertTrue(all.all { it.second })
+        val partial = AnswerChecker.wordMarks("she is a teacher", "She is a good teacher.")
+        assertEquals(listOf(true, true, true, false, true), partial.map { it.second })
+        // Erkennung schreibt oft Zahlen/Kleinbuchstaben – Grossschreibung egal, Tippfehler bei langen Woertern toleriert
+        assertTrue(AnswerChecker.wordMarks("see you tomorow", "See you tomorrow.").all { it.second })
+        assertTrue(AnswerChecker.wordMarks("", "Hello").none { it.second })
+    }
+
+    @Test
     fun spacedRepetitionMovesBoxes() {
         val now = 1_000_000L
         val card = VocabCardEntity("v:x:0", "a1", "x", "hello", "hallo", box = 1, dueAt = now, lapses = 0, reviews = 0)

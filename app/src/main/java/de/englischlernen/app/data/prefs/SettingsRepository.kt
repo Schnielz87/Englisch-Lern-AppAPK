@@ -29,6 +29,8 @@ data class Settings(
     val remindersEnabled: Boolean = false,
     val reminderHour: Int = 18,
     val freeMode: Boolean = false,
+    /** Hoeruebungen (Diktat) standardmaessig sprechen statt tippen. */
+    val preferSpeaking: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
@@ -44,6 +46,7 @@ class SettingsRepository(private val context: Context) {
         val reminders = booleanPreferencesKey("reminders")
         val reminderHour = intPreferencesKey("reminder_hour")
         val freeMode = booleanPreferencesKey("free_mode")
+        val preferSpeaking = booleanPreferencesKey("prefer_speaking")
         val theme = stringPreferencesKey("theme")
     }
 
@@ -58,6 +61,7 @@ class SettingsRepository(private val context: Context) {
             remindersEnabled = p[Keys.reminders] ?: false,
             reminderHour = p[Keys.reminderHour] ?: 18,
             freeMode = p[Keys.freeMode] ?: false,
+            preferSpeaking = p[Keys.preferSpeaking] ?: true,
             themeMode = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         )
     }
@@ -84,6 +88,7 @@ class SettingsRepository(private val context: Context) {
         it[Keys.reminderHour] = hour
     }
     suspend fun setFreeMode(v: Boolean) = context.dataStore.edit { it[Keys.freeMode] = v }
+    suspend fun setPreferSpeaking(v: Boolean) = context.dataStore.edit { it[Keys.preferSpeaking] = v }
     suspend fun setThemeMode(v: ThemeMode) = context.dataStore.edit { it[Keys.theme] = v.name }
     suspend fun setUnlockedExactly(level: Int) = context.dataStore.edit { it[Keys.unlocked] = level.coerceIn(0, 5) }
 

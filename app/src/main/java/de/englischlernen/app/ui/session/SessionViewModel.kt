@@ -20,6 +20,8 @@ data class Feedback(
     val given: String = "",
     val aiExplanation: String? = null,
     val aiLoading: Boolean = false,
+    /** Wort-fuer-Wort-Rueckmeldung beim Nachsprechen (gruen = verstanden). */
+    val wordMarks: List<Pair<String, Boolean>>? = null,
 )
 
 data class SessionUiState(
@@ -87,6 +89,23 @@ class SessionViewModel(
         val explanation = listOf(ex.explanation, if (ex.listening) "Gehört: ${ex.prompt}" else "")
             .filter { it.isNotBlank() }.distinct().joinToString("\n")
         record(ex, v != AnswerChecker.Verdict.WRONG, text, ex.accepted.first(), explanation, typo = v == AnswerChecker.Verdict.TYPO)
+    }
+
+    /** Diktat per Sprache: erkannten Text Wort fuer Wort mit dem gehoerten Satz vergleichen. */
+    fun answerSpokenDictation(alternatives: List<String>) {
+        val ex = _state.value.current as? Exercise.TypeIn ?: return
+        val target = ex.accepted.first()
+        val best = alternatives.maxByOrNull { AnswerChecker.speechSimilarity(it, target) } ?: return
+        val marks = AnswerChecker.wordMarks(best, target)
+        val hit = marks.count { it.second }
+        val ok = AnswerChecker.speechSimilarity(best, target) >= DICTATION_THRESHOLD ||
+            AnswerChecker.check(best, ex.accepted) != AnswerChecker.Verdict.WRONG
+        spoken++
+        val note = buildString {
+            append("Verstanden: „$best“ ($hit von ${marks.size} Wörtern)")
+            if (ex.explanation.isNotBlank()) append("\nBedeutung: ${ex.explanation}")
+        }
+        record(ex, ok, best, target, note, typo = false, wordMarks = marks)
     }
 
     fun answerArrange(words: List<String>) {
@@ -157,7 +176,10 @@ class SessionViewModel(
     /** Ueberspringen ohne Wertung (z. B. Erklaerkarten, oder wenn gerade nicht gesprochen werden kann). */
     fun continueUnscored() = advance()
 
-    private fun record(ex: Exercise, ok: Boolean, given: String, expected: String, explanation: String, typo: Boolean, titleOverride: String? = null) {
+    private fun record(
+        ex: Exercise, ok: Boolean, given: String, expected: String, explanation: String, typo: Boolean,
+        titleOverride: String? = null, wordMarks: List<Pair<String, Boolean>>? = null,
+    ) {
         if (_state.value.feedback != null) return
         results += ExerciseResult(ex, ok, given, expected)
         val gained = if (ok) plan.xpPerCorrect else 0
@@ -181,6 +203,7 @@ class SessionViewModel(
                     explanation = explanation,
                     prompt = describe(ex),
                     given = given,
+                    wordMarks = wordMarks,
                 ),
             )
         }
@@ -242,5 +265,8 @@ class SessionViewModel(
         c.tts.stop()
     }
 
-    companion object { const val SPEECH_THRESHOLD = 0.7 }
+    companion object {
+        const val SPEECH_THRESHOLD = 0.7
+        const val DICTATION_THRESHOLD = 0.8
+    }
 }
