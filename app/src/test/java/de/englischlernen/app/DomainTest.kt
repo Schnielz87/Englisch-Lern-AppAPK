@@ -47,6 +47,24 @@ class DomainTest {
     }
 
     @Test
+    fun spokenAnswersForAllExerciseTypes() {
+        // Uebersetzung: alternative Loesung, Kurzform, ohne Satzzeichen
+        val t = AnswerChecker.spokenAnswer(listOf("how do you spell that"), listOf("How do you spell that?"))!!
+        assertTrue(t.correct); assertTrue(t.marks.all { it.second })
+        // Uebersetzung falsch: Woerter fehlen
+        val wrong = AnswerChecker.spokenAnswer(listOf("how are you"), listOf("How do you spell that?"))!!
+        assertFalse(wrong.correct); assertTrue(wrong.marks.any { !it.second })
+        // Lueckentext: nur das Wort ODER der ganze Satz
+        val gap = "I ___ from Austria."
+        assertTrue(AnswerChecker.spokenAnswer(listOf("am"), listOf("am", "'m"), gap)!!.correct)
+        assertTrue(AnswerChecker.spokenAnswer(listOf("I am from Austria"), listOf("am", "'m"), gap)!!.correct)
+        assertFalse(AnswerChecker.spokenAnswer(listOf("I is from Austria"), listOf("am", "'m"), gap)!!.correct)
+        // Vokabel: mehrere Erkennungs-Alternativen, eine passt
+        assertTrue(AnswerChecker.spokenAnswer(listOf("umbrela", "umbrella"), listOf("umbrella"))!!.correct)
+        assertFalse(AnswerChecker.spokenAnswer(listOf("table"), listOf("umbrella"))!!.correct)
+    }
+
+    @Test
     fun spacedRepetitionMovesBoxes() {
         val now = 1_000_000L
         val card = VocabCardEntity("v:x:0", "a1", "x", "hello", "hallo", box = 1, dueAt = now, lapses = 0, reviews = 0)

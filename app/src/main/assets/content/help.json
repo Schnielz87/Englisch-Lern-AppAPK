@@ -117,7 +117,7 @@
      ],
      [
       "Übersetzen / Lückentext",
-      "Englisches Wort oder Satz in das Feld tippen, dann „Prüfen“. Kleine Tippfehler werden toleriert."
+      "Englisches Wort oder Satz sagen („🎤 Sprechen“: Mikrofon antippen) oder in das Feld tippen („⌨️ Tippen“, dann „Prüfen“). Beim Lückentext reicht das fehlende Wort. Beim Sprechen zeigt die App Wort für Wort, was sie verstanden hat. Kleine Tippfehler werden toleriert."
      ],
      [
       "Satzbau",
@@ -285,7 +285,7 @@
      ],
      [
       "Lernweg",
-      "Freier Modus (alles offen), „Hörübungen lieber sprechen“ (Diktat standardmäßig nachsprechen statt tippen) und Einstufungstest wiederholen."
+      "Freier Modus (alles offen), „Antworten lieber sprechen“ (Übersetzungen, Lückentexte, Vokabeln und Diktate per Mikrofon statt Tastatur) und Einstufungstest wiederholen."
      ],
      [
       "Sicherung",

@@ -255,37 +255,31 @@ fun TypeInView(
     val c = LocalAppContainer.current
     var text by rememberSaveable(ex.key, ex.prompt) { mutableStateOf("") }
     var showHint by remember(ex) { mutableStateOf(false) }
-    // Diktat: wahlweise nachsprechen oder tippen (Standard aus den Einstellungen).
-    val speechAvailable = c.speech.isAvailable || c.speech.isOnDevice
+    // Jede Eingabe-Uebung: wahlweise sprechen oder tippen (Standard aus den Einstellungen).
     val prefersSpeaking by c.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     var speakMode by rememberSaveable(ex.key, ex.prompt) { mutableStateOf<Boolean?>(null) }
-    val speaking = ex.listening && speechAvailable && (speakMode ?: (prefersSpeaking?.preferSpeaking ?: true))
+    val speaking = speakMode ?: (prefersSpeaking?.preferSpeaking ?: true)
     Column {
-        if (ex.listening) {
-            Instruction(
-                if (speaking) "Hör zu und sprich nach\nTippe auf den Lautsprecher, hör dir den englischen Satz an und sprich ihn dann genau so nach (Mikrofon). Die App prüft, ob sie jedes Wort verstanden hat."
-                else ex.instruction
-            )
-            if (speechAvailable && !answered) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilterChip(
-                        selected = speaking, onClick = { speakMode = true },
-                        label = { Text("🎤 Nachsprechen") },
-                    )
-                    androidx.compose.material3.FilterChip(
-                        selected = !speaking, onClick = { speakMode = false },
-                        label = { Text("⌨️ Tippen") },
-                    )
-                }
-                VSpace(8.dp)
+        Instruction(if (speaking) spokenInstruction(ex) else ex.instruction)
+        if (!answered) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilterChip(
+                    selected = speaking, onClick = { speakMode = true },
+                    label = { Text(if (ex.listening) "🎤 Nachsprechen" else "🎤 Sprechen") },
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = !speaking, onClick = { speakMode = false },
+                    label = { Text("⌨️ Tippen") },
+                )
             }
-        } else Instruction(ex.instruction)
+            VSpace(8.dp)
+        }
         if (ex.listening) ListenPrompt(ex.speak ?: ex.prompt, revealed = answered)
         else Text(ex.prompt.replace("___", "_____"), style = MaterialTheme.typography.headlineSmall)
         VSpace(20.dp)
         if (speaking) {
             if (!answered) {
-                MicControl(ex.key, enabled = true, onResult = onSpoken, unavailableText = "tippe den Satz stattdessen") {
+                MicControl(ex.key, enabled = true, onResult = onSpoken, unavailableText = "tippe die Antwort stattdessen") {
                     TextButton(onClick = { speakMode = false }) { Text("Lieber tippen") }
                 }
                 if (ex.hint.isNotBlank()) {
@@ -311,6 +305,18 @@ fun TypeInView(
         VSpace(20.dp)
         if (!answered) Button(onClick = { onAnswer(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Prüfen") }
     }
+}
+
+/** Aufgabenbeschreibung, wenn die Antwort gesprochen statt getippt wird. */
+private fun spokenInstruction(ex: Exercise.TypeIn): String {
+    val title = ex.instruction.substringBefore('\n')
+    val help = when {
+        ex.listening -> return "Hör zu und sprich nach\nTippe auf den Lautsprecher, hör dir den englischen Satz an und sprich ihn dann genau so nach (Mikrofon). Die App prüft, ob sie jedes Wort verstanden hat."
+        ex.key.startsWith("g:") -> "Tippe auf das Mikrofon und sag das fehlende englische Wort – oder den ganzen Satz."
+        ex.key.startsWith("v:") -> "Tippe auf das Mikrofon und sag das englische Wort."
+        else -> "Tippe auf das Mikrofon und sag den Satz auf Englisch. Die App prüft, ob sie jedes Wort verstanden hat."
+    }
+    return "$title\n$help"
 }
 
 @Composable
@@ -375,7 +381,29 @@ fun MicControl(
         (state as? SpeechInput.State.Result)?.let { onResult(it.alternatives); c.speech.reset() }
     }
     val available = c.speech.isAvailable || c.speech.isOnDevice
+    // Fallback: Sprach-Dialog des Systems (z. B. Google/Samsung), falls der Erkennungsdienst nicht direkt nutzbar ist.
+    val dialogIntent = remember {
+        android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Sprich auf Englisch …")
+    }
+    val dialogAvailable = remember { dialogIntent.resolveActivity(context.packageManager) != null }
+    val dialogLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.takeIf { it.isNotEmpty() }?.let(onResult)
+    }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!available && dialogAvailable && !permissionDenied) {
+            FilledIconButton(
+                enabled = enabled, onClick = { c.tts.stop(); runCatching { dialogLauncher.launch(dialogIntent) } },
+                modifier = Modifier.size(88.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.secondary),
+            ) { Icon(Icons.Filled.Mic, "Sprechen", Modifier.size(44.dp)) }
+            VSpace(8.dp)
+            Text("Tippe und sprich", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
         if (!available || permissionDenied) {
             Text(
                 if (permissionDenied) "Keine Mikrofon-Berechtigung – $unavailableText."

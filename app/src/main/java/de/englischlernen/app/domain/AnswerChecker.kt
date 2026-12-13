@@ -78,6 +78,28 @@ object AnswerChecker {
         }
     }
 
+    data class SpokenResult(val correct: Boolean, val recognized: String, val target: String, val marks: List<Pair<String, Boolean>>)
+
+    /**
+     * Bewertet eine gesprochene Antwort: beste Erkennungs-Alternative gegen alle erlaubten Loesungen.
+     * [gapSentence] (Lueckentext mit ___): dann zaehlt das fehlende Wort allein oder der ganze Satz.
+     */
+    fun spokenAnswer(alternatives: List<String>, accepted: List<String>, gapSentence: String? = null, threshold: Double = 0.8): SpokenResult? {
+        if (alternatives.isEmpty() || accepted.isEmpty()) return null
+        val targets = accepted + (gapSentence?.let { s -> accepted.map { s.replace("___", it) } } ?: emptyList())
+        var bestText = alternatives.first(); var bestTarget = targets.first(); var bestScore = -1.0
+        for (a in alternatives) for (t in targets) {
+            val sc = speechSimilarity(a, t)
+            if (sc > bestScore) { bestScore = sc; bestText = a; bestTarget = t }
+        }
+        val exact = alternatives.firstOrNull { check(it, targets) != Verdict.WRONG }
+        if (exact != null) {
+            val t = targets.minBy { levenshtein(normalize(it), normalize(exact)) }
+            return SpokenResult(true, exact, t, wordMarks(exact, t))
+        }
+        return SpokenResult(bestScore >= threshold, bestText, bestTarget, wordMarks(bestText, bestTarget))
+    }
+
     fun levenshtein(a: String, b: String): Int {
         if (a == b) return 0
         if (a.isEmpty()) return b.length

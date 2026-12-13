@@ -91,21 +91,24 @@ class SessionViewModel(
         record(ex, v != AnswerChecker.Verdict.WRONG, text, ex.accepted.first(), explanation, typo = v == AnswerChecker.Verdict.TYPO)
     }
 
-    /** Diktat per Sprache: erkannten Text Wort fuer Wort mit dem gehoerten Satz vergleichen. */
-    fun answerSpokenDictation(alternatives: List<String>) {
+    /**
+     * Gesprochene Antwort fuer eine Eingabe-Uebung (Diktat, Uebersetzung, Luecke, Vokabel):
+     * die beste Erkennung mit allen erlaubten Loesungen vergleichen, Wort fuer Wort.
+     * Bei Lueckentexten zaehlt das fehlende Wort allein oder der ganze Satz.
+     */
+    fun answerSpoken(alternatives: List<String>) {
         val ex = _state.value.current as? Exercise.TypeIn ?: return
-        val target = ex.accepted.first()
-        val best = alternatives.maxByOrNull { AnswerChecker.speechSimilarity(it, target) } ?: return
-        val marks = AnswerChecker.wordMarks(best, target)
-        val hit = marks.count { it.second }
-        val ok = AnswerChecker.speechSimilarity(best, target) >= DICTATION_THRESHOLD ||
-            AnswerChecker.check(best, ex.accepted) != AnswerChecker.Verdict.WRONG
+        val r = AnswerChecker.spokenAnswer(
+            alternatives, ex.accepted, gapSentence = ex.prompt.takeIf { ex.key.startsWith("g:") }, threshold = DICTATION_THRESHOLD,
+        ) ?: return
+        val ok = r.correct; val bestText = r.recognized; val marks = r.marks
         spoken++
         val note = buildString {
-            append("Verstanden: „$best“ ($hit von ${marks.size} Wörtern)")
-            if (ex.explanation.isNotBlank()) append("\nBedeutung: ${ex.explanation}")
+            append("Verstanden: „$bestText“ (${marks.count { it.second }} von ${marks.size} Wörtern)")
+            if (ex.listening && ex.explanation.isNotBlank()) append("\nBedeutung: ${ex.explanation}")
+            else if (ex.explanation.isNotBlank()) append("\n${ex.explanation}")
         }
-        record(ex, ok, best, target, note, typo = false, wordMarks = marks)
+        record(ex, ok, bestText, ex.accepted.first(), note, typo = false, wordMarks = marks)
     }
 
     fun answerArrange(words: List<String>) {

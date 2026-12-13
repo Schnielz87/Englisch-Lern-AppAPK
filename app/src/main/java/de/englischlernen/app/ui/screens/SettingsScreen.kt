@@ -159,8 +159,8 @@ fun SettingsScreen(s: Settings, onBack: () -> Unit, onHelp: () -> Unit, onPlacem
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Hörübungen lieber sprechen", style = MaterialTheme.typography.bodyLarge)
-                    Text("Beim Diktat den Satz nachsprechen statt tippen (umschaltbar in jeder Übung)", style = MaterialTheme.typography.bodySmall)
+                    Text("Antworten lieber sprechen", style = MaterialTheme.typography.bodyLarge)
+                    Text("Übersetzungen, Lückentexte, Vokabeln und Diktate per Mikrofon beantworten statt tippen (in jeder Übung umschaltbar)", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = s.preferSpeaking, onCheckedChange = { scope.launch { c.settings.setPreferSpeaking(it) } })
             }

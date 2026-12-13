@@ -131,7 +131,7 @@ fun SessionScreen(
                         is Exercise.Info -> InfoView(ex, vm::continueUnscored)
                         is Exercise.Flashcard -> FlashcardView(ex, vm::continueUnscored)
                         is Exercise.Choice -> ChoiceView(ex, answered, vm::answerChoice)
-                        is Exercise.TypeIn -> TypeInView(ex, answered, vm::answerText, vm::answerSpokenDictation)
+                        is Exercise.TypeIn -> TypeInView(ex, answered, vm::answerText, vm::answerSpoken)
                         is Exercise.Arrange -> ArrangeView(ex, answered, vm::answerArrange)
                         is Exercise.Speak -> SpeakView(ex, answered, vm)
                         is Exercise.DialoguePractice -> DialogueView(ex, answered, vm)
