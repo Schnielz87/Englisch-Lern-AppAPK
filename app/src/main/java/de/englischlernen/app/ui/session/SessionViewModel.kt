@@ -20,8 +20,10 @@ data class Feedback(
     val given: String = "",
     val aiExplanation: String? = null,
     val aiLoading: Boolean = false,
-    /** Wort-fuer-Wort-Rueckmeldung beim Nachsprechen (gruen = verstanden). */
+    /** Beim Sprechen: die gesagten Woerter (gruen = passt, rot = falsch) … */
     val wordMarks: List<Pair<String, Boolean>>? = null,
+    /** … und die Woerter, die noch gefehlt haben. */
+    val missingWords: List<String> = emptyList(),
 )
 
 data class SessionUiState(
@@ -101,14 +103,13 @@ class SessionViewModel(
         val r = AnswerChecker.spokenAnswer(
             alternatives, ex.accepted, gapSentence = ex.prompt.takeIf { ex.key.startsWith("g:") }, threshold = DICTATION_THRESHOLD,
         ) ?: return
-        val ok = r.correct; val bestText = r.recognized; val marks = r.marks
         spoken++
-        val note = buildString {
-            append("Verstanden: „$bestText“ (${marks.count { it.second }} von ${marks.size} Wörtern)")
-            if (ex.listening && ex.explanation.isNotBlank()) append("\nBedeutung: ${ex.explanation}")
-            else if (ex.explanation.isNotBlank()) append("\n${ex.explanation}")
+        val note = when {
+            ex.explanation.isBlank() -> ""
+            ex.listening -> "Bedeutung: ${ex.explanation}"
+            else -> ex.explanation
         }
-        record(ex, ok, bestText, ex.accepted.first(), note, typo = false, wordMarks = marks)
+        record(ex, r.correct, r.recognized, ex.accepted.first(), note, typo = false, wordMarks = r.spoken, missingWords = r.missing)
     }
 
     fun answerArrange(words: List<String>) {
@@ -181,7 +182,7 @@ class SessionViewModel(
 
     private fun record(
         ex: Exercise, ok: Boolean, given: String, expected: String, explanation: String, typo: Boolean,
-        titleOverride: String? = null, wordMarks: List<Pair<String, Boolean>>? = null,
+        titleOverride: String? = null, wordMarks: List<Pair<String, Boolean>>? = null, missingWords: List<String> = emptyList(),
     ) {
         if (_state.value.feedback != null) return
         results += ExerciseResult(ex, ok, given, expected)
@@ -207,6 +208,7 @@ class SessionViewModel(
                     prompt = describe(ex),
                     given = given,
                     wordMarks = wordMarks,
+                    missingWords = missingWords,
                 ),
             )
         }

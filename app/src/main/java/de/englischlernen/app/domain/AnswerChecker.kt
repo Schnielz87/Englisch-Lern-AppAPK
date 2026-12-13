@@ -78,7 +78,37 @@ object AnswerChecker {
         }
     }
 
-    data class SpokenResult(val correct: Boolean, val recognized: String, val target: String, val marks: List<Pair<String, Boolean>>)
+    /**
+     * @param spoken die tatsaechlich gesprochenen Woerter; true = passt zur Loesung, false = falsches/ueberzaehliges Wort
+     * @param missing Woerter der Loesung, die nicht gesagt wurden
+     */
+    data class SpokenResult(
+        val correct: Boolean,
+        val recognized: String,
+        val target: String,
+        val spoken: List<Pair<String, Boolean>>,
+        val missing: List<String>,
+    )
+
+    /** Die gesprochenen Woerter markieren: passt das Wort zur Loesung (in beliebiger Position)? */
+    fun spokenWordMarks(recognized: String, target: String): List<Pair<String, Boolean>> {
+        val pool = normalize(target).split(' ').filter { it.isNotEmpty() }.toMutableList()
+        return tokens(recognized).map { word ->
+            val parts = normalize(word).split(' ').filter { it.isNotEmpty() }
+            val ok = parts.isNotEmpty() && parts.all { p ->
+                val idx = pool.indexOfFirst { it == p || (p.length > 4 && levenshtein(it, p) <= 1) }
+                if (idx >= 0) { pool.removeAt(idx); true } else false
+            }
+            word to ok
+        }
+    }
+
+    /** Woerter der Loesung, die in der gesprochenen Antwort fehlen (ohne Satzzeichen). */
+    fun missingWords(recognized: String, target: String): List<String> =
+        wordMarks(recognized, target).filter { !it.second }.map { it.first.trim { c -> !c.isLetterOrDigit() && c != '\'' } }.filter { it.isNotEmpty() }
+
+    private fun result(correct: Boolean, text: String, target: String) =
+        SpokenResult(correct, text, target, spokenWordMarks(text, target), missingWords(text, target))
 
     /**
      * Bewertet eine gesprochene Antwort: beste Erkennungs-Alternative gegen alle erlaubten Loesungen.
@@ -95,9 +125,9 @@ object AnswerChecker {
         val exact = alternatives.firstOrNull { check(it, targets) != Verdict.WRONG }
         if (exact != null) {
             val t = targets.minBy { levenshtein(normalize(it), normalize(exact)) }
-            return SpokenResult(true, exact, t, wordMarks(exact, t))
+            return result(true, exact, t)
         }
-        return SpokenResult(bestScore >= threshold, bestText, bestTarget, wordMarks(bestText, bestTarget))
+        return result(bestScore >= threshold, bestText, bestTarget)
     }
 
     fun levenshtein(a: String, b: String): Int {

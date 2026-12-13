@@ -71,8 +71,8 @@ class SpokenDictationTest {
         // Erste Hoeruebung ist ein Diktat (kurze A1-Saetze)
         waitFor("Hör zu und sprich nach")
         shot("20_dictation_speak")
-        speak("my name is anna")
-        waitFor("Wort für Wort")
+        speak("the keys are on my table")
+        waitFor("Du hast gesagt")
         shot("21_dictation_feedback")
         rule.onNodeWithText("Weiter").performClick()
     }

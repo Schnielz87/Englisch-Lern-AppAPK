@@ -157,7 +157,7 @@ private fun FeedbackPanel(f: Feedback, onNext: () -> Unit, onExplain: () -> Unit
             }
             f.wordMarks?.let { marks ->
                 VSpace(6.dp)
-                Text("Dein Satz Wort für Wort:", style = MaterialTheme.typography.labelLarge)
+                Text("Du hast gesagt:", style = MaterialTheme.typography.labelLarge)
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
                         marks.forEachIndexed { i, (word, ok) ->
@@ -165,16 +165,25 @@ private fun FeedbackPanel(f: Feedback, onNext: () -> Unit, onExplain: () -> Unit
                             withStyle(androidx.compose.ui.text.SpanStyle(
                                 color = if (ok) Brand.Success else Brand.Error,
                                 fontWeight = FontWeight.Bold,
-                                textDecoration = if (ok) null else androidx.compose.ui.text.style.TextDecoration.Underline,
+                                textDecoration = if (ok) null else androidx.compose.ui.text.style.TextDecoration.LineThrough,
                             )) { append(word) }
                         }
                     },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (marks.any { !it.second }) Text(
-                    "Rot = nicht verstanden. Tipp: langsamer und deutlicher sprechen.",
+                    "Rot = dieses Wort passt nicht zur Lösung.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                // "Es fehlt" nur, wenn schon etwas Richtiges gesagt wurde – sonst steht die Loesung ohnehin darunter.
+                if (f.missingWords.isNotEmpty() && marks.any { it.second }) {
+                    VSpace(4.dp)
+                    Text(
+                        "Es fehlt: " + f.missingWords.joinToString(" "),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
             }
             f.expected?.let {
                 VSpace(6.dp)

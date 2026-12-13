@@ -50,10 +50,10 @@ class DomainTest {
     fun spokenAnswersForAllExerciseTypes() {
         // Uebersetzung: alternative Loesung, Kurzform, ohne Satzzeichen
         val t = AnswerChecker.spokenAnswer(listOf("how do you spell that"), listOf("How do you spell that?"))!!
-        assertTrue(t.correct); assertTrue(t.marks.all { it.second })
+        assertTrue(t.correct); assertTrue(t.spoken.all { it.second }); assertTrue(t.missing.isEmpty())
         // Uebersetzung falsch: Woerter fehlen
         val wrong = AnswerChecker.spokenAnswer(listOf("how are you"), listOf("How do you spell that?"))!!
-        assertFalse(wrong.correct); assertTrue(wrong.marks.any { !it.second })
+        assertFalse(wrong.correct); assertTrue(wrong.missing.isNotEmpty())
         // Lueckentext: nur das Wort ODER der ganze Satz
         val gap = "I ___ from Austria."
         assertTrue(AnswerChecker.spokenAnswer(listOf("am"), listOf("am", "'m"), gap)!!.correct)
@@ -62,6 +62,24 @@ class DomainTest {
         // Vokabel: mehrere Erkennungs-Alternativen, eine passt
         assertTrue(AnswerChecker.spokenAnswer(listOf("umbrela", "umbrella"), listOf("umbrella"))!!.correct)
         assertFalse(AnswerChecker.spokenAnswer(listOf("table"), listOf("umbrella"))!!.correct)
+    }
+
+    @Test
+    fun spokenFeedbackShowsOnlyWhatWasSaid() {
+        // Nutzer sagt nur "Thank you" -> gezeigt wird genau das (gruen), "very much" fehlt
+        val r = AnswerChecker.spokenAnswer(listOf("Thank you"), listOf("Thank you very much."))!!
+        assertFalse(r.correct)
+        assertEquals(listOf("Thank" to true, "you" to true), r.spoken)
+        assertEquals(listOf("very", "much"), r.missing)
+        // Falsches Wort wird rot markiert, fehlendes separat genannt
+        val w = AnswerChecker.spokenAnswer(listOf("she is a teacher"), listOf("She is a good teacher."))!!
+        assertEquals(listOf(true, true, true, true), w.spoken.map { it.second })
+        assertEquals(listOf("good"), w.missing)
+        val x = AnswerChecker.spokenAnswer(listOf("she was a teacher"), listOf("She is a teacher."))!!
+        assertEquals(listOf("she" to true, "was" to false, "a" to true, "teacher" to true), x.spoken)
+        assertEquals(listOf("is"), x.missing)
+        // Komplett richtig: nichts fehlt
+        assertTrue(AnswerChecker.spokenAnswer(listOf("thank you very much"), listOf("Thank you very much."))!!.missing.isEmpty())
     }
 
     @Test
